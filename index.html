@@ -4,32 +4,31 @@
 </style>
 <main><small>NIGHT RIDDLES　 /　 海龟汤</small><h1>夜航谜社</h1>
 <svg viewBox="0 0 480 105" aria-hidden="true"><defs><linearGradient id="beam"><stop stop-color="#efc684" stop-opacity="0"/><stop offset="1" stop-color="#efc684" stop-opacity=".7"/></linearGradient></defs><path fill="url(#beam)" d="M365 27L0 2V74L365 32Z"/><path fill="#071419" d="M0 90L95 74L117 84L245 85L349 65L358 23H375L382 72L448 86H480V105H0ZM353 21L366 11L379 21Z"/><path fill="#ffe4a1" d="M360 25H371V34H360Z"/><path stroke="#557477" d="M12 94h290m25 2h93m-250 6h183"/></svg>
-<div id="status">AI 联机房暂未开放 · 真人主持可直接玩</div>
-<article><small id="num"></small><h2 id="title"></h2><p id="front"></p>
-<button id="show">主持人查看汤底</button> <button id="next">换一篇</button></article>
-<footer>围坐推理 · 一人担任主持人，先把汤面读给大家。主持人单独查看汤底，用「是」「不是」「与谜底无关」「无法判断」回答。<br>本页包含公开试玩谜题，不需要登录。</footer>
-<dialog id="solution"><small>仅主持人阅读</small><p id="answer"></p><form method="dialog"><button>收起汤底</button></form></dialog></main>
+
+<article><small>AI 主持　 /　 单人 · 多人合作</small>
+<h2 id="state" role="status">正在连接夜航谜社…</h2><p>连接成功后自动进入游戏。暂时离线时，每 30 秒重新连接。</p><button id="retry">重新连接</button></article></main>
 <script>
-const stories=[
-['第七个座位','小剧场只售出了六张票。灯灭后，第七个座位也坐了人。经理看见他，立刻让演员停止演出。','第七个座位是留给手语翻译的。翻译原本应该站在台侧，却突然坐下，做出了约定的身体不适手势。今晚六位观众都依赖手语翻译，经理暂停了演出。'],
-['空白的明信片','父亲寄来的明信片一个字也没有。她摸了摸右下角，立刻知道父亲已经安全抵达。','女儿看不见。父女约好，父亲抵达后就在明信片右下角用针扎出三角形的三个小孔。她摸到了约定的记号。'],
-['无人认领的伞','雨停后，门口只剩一把伞。店主看了一眼，便跑去敲隔壁的门。','这是隔壁独居老人每天用作拐杖的长柄伞。他从不会独自不拄伞走远。店主记得他刚才由邻居扶回了家，担心他摔倒，赶紧送伞过去。'],
-['反着挂的画','画家每晚把画倒过来挂。一天早晨画仍然倒着，他却马上报警。','画家和住在对楼的母亲约定，每晚他把画倒挂，次日清晨母亲用备用钥匙进来把画扶正，表示平安。那天已过约定时间，电话也无人接听，他报警求助。'],
-['末班车','司机开着空车到达终点，看到站台上没有人，才放下心来。','暴雨封路前他已把等车的人送到安置点。最后一趟是沿线巡查，确认没有人被困。终点是最后一个需要检查的站台。'],
-['失而复得','她丢了戒指。三天后，她听见洗衣机里又响起熟悉的声音，反而失望了。','她以为滚筒中的敲击声来自戒指。三天前维修员找出了一枚硬币，她仍希望里面还有戒指。再次响起时她看到外套拉链正敲着玻璃，声音完全吻合。']
-]
-const el=id=>document.getElementById(id)
-let i=Math.floor(Math.random()*stories.length)
-function render(){el('num').textContent='真人主持　 /　 '+(i+1)+' · '+stories.length;el('title').textContent=stories[i][0];el('front').textContent=stories[i][1]}
-el('next').onclick=()=>{i=(i+1)%stories.length;render()}
-el('show').onclick=()=>{el('answer').textContent=stories[i][2];el('solution').showModal()}
-el('solution').onclose=()=>el('answer').textContent=''
-render()
-fetch('./live.json',{cache:'no-store'}).then(r=>r.json()).then(({url,until})=>{
- if(Date.now()>=Date.parse(until)||!Number.isFinite(Date.parse(until))||!/^https:\/\/[a-z0-9-]+\.free\.pinggy\.net\/$/.test(url))return
- const a=document.createElement('a');a.href=url;a.textContent='进入 AI 试玩房';a.rel='noreferrer'
- const status=el('status'),old=status.textContent
- status.replaceChildren(a,'　临时通道 · 若断线可玩下方真人版')
- setTimeout(()=>status.textContent=old,Date.parse(until)-Date.now())
-}).catch(()=>{})
+const label=document.querySelector('#state'),button=document.querySelector('#retry')
+let timer
+async function connect(){
+ if(button.disabled)return
+ button.disabled=true
+ clearTimeout(timer)
+ const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),9000)
+ try{
+  const res=await fetch('./live.json?t='+Date.now(),{cache:'no-store',signal:controller.signal})
+  if(!res.ok)throw Error()
+  const {url,until}=await res.json()
+  if(!(/^https:\/\/[a-z0-9-]+\.(?:free\.pinggy\.net|run\.pinggy-free\.link|trycloudflare\.com)\/$/.test(url)&&Date.parse(until)>Date.now())){
+   label.textContent='AI 主持人暂未上线'
+   return
+  }
+  label.textContent='正在进入游戏…'
+  location.replace(url+(/^#room=[0-9A-F]{10}$/.test(location.hash)?location.hash:''))
+ }catch{label.textContent='暂时无法连接'}
+ finally{clearTimeout(deadline);button.disabled=false;timer=setTimeout(connect,30000)}
+}
+button.onclick=connect
+addEventListener('online',connect)
+connect()
 </script></html>
