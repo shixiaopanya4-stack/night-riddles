@@ -6,7 +6,7 @@
 <svg viewBox="0 0 480 105" aria-hidden="true"><defs><linearGradient id="beam"><stop stop-color="#efc684" stop-opacity="0"/><stop offset="1" stop-color="#efc684" stop-opacity=".7"/></linearGradient></defs><path fill="url(#beam)" d="M365 27L0 2V74L365 32Z"/><path fill="#071419" d="M0 90L95 74L117 84L245 85L349 65L358 23H375L382 72L448 86H480V105H0ZM353 21L366 11L379 21Z"/><path fill="#ffe4a1" d="M360 25H371V34H360Z"/><path stroke="#557477" d="M12 94h290m25 2h93m-250 6h183"/></svg>
 
 <article><small>AI 主持　 /　 单人 · 多人合作</small>
-<h2 id="state" role="status">正在连接夜航谜社…</h2><p>连接成功后自动进入游戏。暂时离线时，每 30 秒重新连接。</p><button id="retry">重新连接</button></article></main>
+<h2 id="state" role="status">正在连接夜航谜社…</h2><p>首次进入请点 Enter site。若出现连接错误，请刷新一次，或返回这里切换线路。</p><div id="routes"></div><button id="retry">刷新状态</button></article></main>
 <script>
 const label=document.querySelector('#state'),button=document.querySelector('#retry')
 let timer
@@ -18,13 +18,28 @@ async function connect(){
  try{
   const res=await fetch('./live.json?t='+Date.now(),{cache:'no-store',signal:controller.signal})
   if(!res.ok)throw Error()
-  const {url,until}=await res.json()
+  const {url,until,backup}=await res.json()
   if(!(/^https:\/\/[a-z0-9-]+\.(?:free\.pinggy\.net|run\.pinggy-free\.link|trycloudflare\.com)\/$/.test(url)&&Date.parse(until)>Date.now())){
+   document.querySelector('#routes').replaceChildren()
    label.textContent='AI 主持人暂未上线'
    return
   }
-  label.textContent='正在进入游戏…'
-  location.replace(url+(/^#room=[0-9A-F]{10}$/.test(location.hash)?location.hash:''))
+  label.textContent='AI 主持人在线'
+  const hash=/^#room=[0-9A-F]{10}$/.test(location.hash)?location.hash:''
+  const routes=document.querySelector('#routes')
+  routes.replaceChildren()
+  for(const [i,link] of [url,backup].entries()){
+   if(!/^https:\/\/[a-z0-9-]+\.(?:free\.pinggy\.net|run\.pinggy-free\.link|trycloudflare\.com)\/$/.test(link))continue
+   const a=document.createElement('a')
+   a.href=link+hash
+   a.textContent=i?'备用线路':'进入游戏'
+   a.style.margin='0 8px 12px 0'
+   routes.append(a)
+  }
+  if(!sessionStorage.entered&&!location.search){
+   sessionStorage.entered='1'
+   location.assign(url+hash)
+  }
  }catch{label.textContent='暂时无法连接'}
  finally{clearTimeout(deadline);button.disabled=false;timer=setTimeout(connect,30000)}
 }
